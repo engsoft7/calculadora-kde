@@ -1,0 +1,5 @@
+#!/bin/bash
+chmod +x /usr/bin/calculadora-kde
+echo "✅ Calculadora KDE instalada!"
+echo "   Execute: calculadora-kde"
+echo "   Ou abra pelo menu: Aplicativos > Utilitários"

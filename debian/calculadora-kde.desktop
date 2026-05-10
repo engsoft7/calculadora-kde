@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Calculadora KDE
+Comment=Calculadora segura para KDE Neon
+Exec=calculadora-kde
+Icon=calculadora-kde
+Terminal=false
+Categories=Utility;Calculator;
+Keywords=calculadora;calculator;math;
