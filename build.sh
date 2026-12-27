@@ -1,11 +1,11 @@
 #!/bin/bash
 # ─────────────────────────────────────────────
-# Build script — gera calculadora-kde_1.0.deb
+# Build script — gera calculadora-kde_VERSÃO.deb
 # ─────────────────────────────────────────────
 set -e
 
 PKG="calculadora-kde"
-VERSION="1.0"
+VERSION="$(sed -n 's/^Version: //p' debian/control)"
 BUILD_DIR="$(mktemp -d)/build"
 
 echo "📦 Construindo $PKG v$VERSION..."
@@ -18,7 +18,7 @@ mkdir -p "$BUILD_DIR/usr/share/applications"
 mkdir -p "$BUILD_DIR/usr/share/pixmaps"
 
 # Copia arquivos
-cp src/calculadora.py  "$BUILD_DIR/usr/share/$PKG/calculadora.py"
+cp src/*.py            "$BUILD_DIR/usr/share/$PKG/"
 cp assets/*.svg        "$BUILD_DIR/usr/share/pixmaps/" 2>/dev/null || true
 cp debian/control      "$BUILD_DIR/DEBIAN/control"
 cp debian/postinst     "$BUILD_DIR/DEBIAN/postinst"
