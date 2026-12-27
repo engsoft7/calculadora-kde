@@ -29,7 +29,9 @@ Feita com **Python 3 + PyQt5**, tema Catppuccin Mocha.
 
 ## ✨ Funcionalidades
 
-- ➕ Operações: `+` `−` `×` `÷` `%` `^`
+- ➕ Operações: `+` `−` `×` `÷` `%` `^` (o `^` e os parênteses, pelo teclado)
+- 💯 `200 + 10 %` dá `220`; entre dois números, `%` é o resto da divisão
+- ⌨️ Teclado: números, operadores, `Enter`, `Backspace`, `Esc` limpa, `F9` troca o sinal, `Ctrl+C` copia
 - 🔁 Encadeamento de resultados
 - 🕓 Histórico da expressão anterior
 - ⌫ Backspace caractere a caractere
@@ -44,10 +46,10 @@ Feita com **Python 3 + PyQt5**, tema Catppuccin Mocha.
 |---|---|
 | **Sem `eval()`** | Expressões processadas via `ast.parse()` |
 | **Whitelist de nós AST** | Só operações matemáticas básicas permitidas |
-| **Whitelist de caracteres** | Apenas `0-9 + - * / ( ) . %` aceitos |
+| **Whitelist de caracteres** | Apenas números, `+ - * / ^ ( ) . , %` e o `E` de notação científica |
+| **Limite de tamanho** | Conta grande demais avisa em vez de travar a janela |
 | **Sem I/O** | Não lê nem escreve arquivos |
 | **Sem rede** | Nenhuma chamada de rede |
-| **Módulos bloqueados** | `os`, `subprocess`, `socket`, `ctypes` removidos do escopo |
 
 ---
 
@@ -59,7 +61,7 @@ Baixe o `.deb` na página de [Releases](../../releases) e dê dois cliques.
 
 Ou via terminal:
 ```bash
-sudo dpkg -i calculadora-kde_1.0.deb
+sudo dpkg -i calculadora-kde_*.deb
 sudo apt install -f
 ```
 
@@ -67,7 +69,7 @@ sudo apt install -f
 
 ```bash
 # 1. Clone o repositório
-git clone https://github.com/seu-usuario/calculadora-kde.git
+git clone https://github.com/engsoft7/calculadora-kde.git
 cd calculadora-kde
 
 # 2. Instale a dependência
@@ -84,7 +86,15 @@ python3 src/calculadora.py
 ```bash
 chmod +x build.sh
 ./build.sh
-# Gera: calculadora-kde_1.0.deb
+# Gera o .deb com a versão que está em debian/control
+```
+
+---
+
+## 🧪 Testes
+
+```bash
+python3 -m unittest discover -s testes
 ```
 
 ---
@@ -94,7 +104,9 @@ chmod +x build.sh
 ```
 calculadora-kde/
 ├── src/
-│   └── calculadora.py          # Código principal
+│   ├── calculadora.py          # Janela
+│   └── motor.py                # Contas e digitação, sem Qt
+├── testes/
 ├── assets/
 │   └── calculadora-kde.svg     # Ícone do app
 ├── debian/
@@ -118,4 +130,4 @@ calculadora-kde/
 
 ## 📄 Licença
 
-MIT © seu-usuario
+MIT © engsoft7

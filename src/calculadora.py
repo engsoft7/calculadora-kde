@@ -1,109 +1,19 @@
 #!/usr/bin/env python3
 """
 Calculadora KDE — Secure Calculator for KDE Neon
-Author: seu-usuario
+Author: engsoft7
 License: MIT
 """
 
-import ast
-import operator
 import sys
 from PyQt5.QtWidgets import (
     QApplication, QMainWindow, QWidget,
     QGridLayout, QVBoxLayout, QLineEdit, QLabel, QPushButton
 )
 from PyQt5.QtCore import Qt
-from PyQt5.QtGui import QFont
+from PyQt5.QtGui import QKeySequence
 
-# ─────────────────────────────────────────────────────────────
-#  Secure Math Engine — NO eval(), AST-only
-# ─────────────────────────────────────────────────────────────
-_SAFE_OPS = {
-    ast.Add:  operator.add,
-    ast.Sub:  operator.sub,
-    ast.Mult: operator.mul,
-    ast.Div:  operator.truediv,
-    ast.Pow:  operator.pow,
-    ast.USub: operator.neg,
-    ast.UAdd: operator.pos,
-    ast.Mod:  operator.mod,
-}
-
-_SAFE_NODES = (
-    ast.Expression, ast.BinOp, ast.UnaryOp,
-    ast.Constant, ast.Add, ast.Sub, ast.Mult,
-    ast.Div, ast.Pow, ast.USub, ast.UAdd, ast.Mod,
-    ast.Load,
-)
-
-MAX_EXPR_LEN  = 200
-ALLOWED_CHARS = set("0123456789+-*/().% \t")
-
-
-def _eval_node(node):
-    """Recursively evaluate a safe AST node."""
-    if isinstance(node, ast.Constant):
-        if isinstance(node.value, (int, float)):
-            return node.value
-        raise ValueError("Unsupported constant type")
-
-    if isinstance(node, ast.BinOp):
-        op_type = type(node.op)
-        if op_type not in _SAFE_OPS:
-            raise ValueError(f"Operator not allowed: {op_type}")
-        left  = _eval_node(node.left)
-        right = _eval_node(node.right)
-        if op_type is ast.Div and right == 0:
-            raise ZeroDivisionError
-        return _SAFE_OPS[op_type](left, right)
-
-    if isinstance(node, ast.UnaryOp):
-        op_type = type(node.op)
-        if op_type not in _SAFE_OPS:
-            raise ValueError(f"Operator not allowed: {op_type}")
-        return _SAFE_OPS[op_type](_eval_node(node.operand))
-
-    raise ValueError(f"Node type not allowed: {type(node)}")
-
-
-def safe_calculate(expr: str) -> str:
-    """
-    Evaluate a math expression safely without eval().
-
-    Returns the result as a string, or a localised error message.
-    """
-    expr = expr.strip().replace(",", ".")
-
-    if len(expr) > MAX_EXPR_LEN:
-        return "Expressão muito longa"
-
-    if not all(c in ALLOWED_CHARS for c in expr):
-        return "Caractere inválido"
-
-    try:
-        tree = ast.parse(expr, mode="eval")
-
-        # Whitelist every node in the tree
-        for node in ast.walk(tree):
-            if not isinstance(node, _SAFE_NODES):
-                return "Expressão não permitida"
-
-        result = _eval_node(tree.body)
-
-        if isinstance(result, float):
-            if result != result:               # NaN
-                return "Indefinido"
-            if abs(result) == float("inf"):
-                return "Infinito"
-            return f"{result:.10g}"
-
-        return str(result)
-
-    except ZeroDivisionError:
-        return "Divisão por zero"
-    except Exception:
-        return "Erro"
-
+from motor import Entrada
 
 # ─────────────────────────────────────────────────────────────
 #  Stylesheet  (Catppuccin Mocha palette)
@@ -173,6 +83,14 @@ BUTTON_LAYOUT = [
 
 SYMBOL_MAP = {"÷": "/", "×": "*", "−": "-"}
 
+# Teclas do teclado que valem por um botão
+KEY_MAP = {
+    Qt.Key_Return: "=", Qt.Key_Enter: "=",
+    Qt.Key_Escape: "C", Qt.Key_Delete: "C",
+    Qt.Key_Backspace: "⌫", Qt.Key_F9: "±",
+}
+CHAR_MAP = {",": ".", "=": "=", "x": "*", "X": "*"}
+
 
 # ─────────────────────────────────────────────────────────────
 #  Main Window
@@ -184,8 +102,7 @@ class CalculatorWindow(QMainWindow):
         self.setFixedSize(340, 500)
         self.setStyleSheet(STYLE)
 
-        self._expr    = ""
-        self._new_num = False   # True after '=' — next digit starts fresh
+        self._entrada = Entrada()
 
         self._build_ui()
 
@@ -206,6 +123,8 @@ class CalculatorWindow(QMainWindow):
         self.display.setObjectName("display")
         self.display.setReadOnly(True)
         self.display.setAlignment(Qt.AlignRight)
+        # O foco fica na janela, que recebe o teclado
+        self.display.setFocusPolicy(Qt.NoFocus)
 
         root.addWidget(self.history_lbl)
         root.addWidget(self.display)
@@ -218,6 +137,7 @@ class CalculatorWindow(QMainWindow):
                 btn = QPushButton(label)
                 btn.setProperty("btntype", btntype)
                 btn.setMinimumHeight(58)
+                btn.setFocusPolicy(Qt.NoFocus)
                 btn.style().unpolish(btn)
                 btn.style().polish(btn)
                 btn.clicked.connect(lambda _, lbl=label: self._on_press(lbl))
@@ -226,65 +146,26 @@ class CalculatorWindow(QMainWindow):
         root.addLayout(grid)
 
     def _on_press(self, key: str):
-        if key == "C":
-            self._expr    = ""
-            self._new_num = False
-            self.display.setText("0")
-            self.history_lbl.setText("")
+        self._entrada.tecla(SYMBOL_MAP.get(key, key))
+        self.display.setText(self._entrada.visor)
+        self.history_lbl.setText(self._entrada.historico)
 
-        elif key == "⌫":
-            if self._new_num:
-                self._expr    = ""
-                self._new_num = False
-                self.display.setText("0")
-            else:
-                self._expr = self._expr[:-1]
-                self.display.setText(self._expr or "0")
-
-        elif key == "=":
-            if not self._expr:
-                return
-            result = safe_calculate(self._expr)
-            self.history_lbl.setText(self._expr + " =")
-            self.display.setText(result)
-            self._expr    = result if result not in (
-                "Erro", "Divisão por zero", "Indefinido",
-                "Infinito", "Expressão não permitida",
-            ) else ""
-            self._new_num = True
-
-        elif key == "±":
-            if self._expr.startswith("-"):
-                self._expr = self._expr[1:]
-            elif self._expr:
-                self._expr = "-" + self._expr
-            self.display.setText(self._expr or "0")
-
+    def keyPressEvent(self, event):
+        if event.matches(QKeySequence.Copy):
+            QApplication.clipboard().setText(self.display.text())
+            return
+        text = event.text()
+        key = KEY_MAP.get(event.key()) or CHAR_MAP.get(text, text)
+        if len(key) == 1 and key in "0123456789.+-*/^%()=C⌫±" and text != "C":
+            self._on_press(key)
         else:
-            char = SYMBOL_MAP.get(key, key)
-            if self._new_num:
-                if char in "+-*/":
-                    self._new_num = False
-                    self._expr   += char
-                    self.display.setText(self._expr)
-                    return
-                self._expr    = ""
-                self._new_num = False
-            self._expr += char
-            self.display.setText(self._expr)
+            super().keyPressEvent(event)
 
 
 # ─────────────────────────────────────────────────────────────
 #  Entry point
 # ─────────────────────────────────────────────────────────────
 def main():
-    # Defence-in-depth: drop dangerous modules from scope
-    _BLOCKED = {"os", "subprocess", "socket", "shutil",
-                 "importlib", "ctypes", "pty", "nis"}
-    for mod in list(sys.modules.keys()):
-        if mod in _BLOCKED:
-            del sys.modules[mod]
-
     app = QApplication(sys.argv)
     app.setApplicationName("Calculadora KDE")
 
